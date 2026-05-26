@@ -61,10 +61,25 @@ analysis/
 ../agentic-delivery-workflow/SKILL.md
 ```
 
+## Layer 2 / 3 产出
+
+已创建 Agent Board adapter / ops skills：
+
+```text
+../agent-board-adapter/SKILL.md
+../agent-board-ops/SKILL.md
+```
+
+边界：
+
+```text
+agent-board-adapter  # 通用 workflow -> Agent Board Project/Task/Column/Assignee/Reviewer gate 的映射
+agent-board-ops      # Agent Board 服务、daemon、reviewer runtime、部署、健康检查、故障诊断
+```
+
 ## 后续工作建议
 
 1. Review Layer 1 五个通用 skills，确认抽象边界不过度、不遗漏现有 workflow 纪律。
-2. 创建 `agent-board-adapter`，把现有 Agent Board API、daemon、reviewer、worktree、pitfalls 中的工具绑定内容迁过去。
-3. 创建 `agent-board-ops`，承载 systemd、端口、部署、rogue daemon、SQLite zombie 等运维内容。
-4. 基于当前 SwarmClaw PoC，逐步沉淀 `swarmclaw-adapter` / `swarmclaw-ops`。
-5. 最后再回头瘦身旧 `agent-board-pm-workflow`，让它引用通用 workflow + adapter，而不是继续混合所有内容。
+2. Review `agent-board-adapter` / `agent-board-ops`，确认 adapter 与 ops 边界足够清晰。
+3. 基于当前 SwarmClaw PoC，逐步沉淀 `swarmclaw-adapter` / `swarmclaw-ops`。
+4. 最后再回头瘦身旧 `agent-board-pm-workflow`，让它引用通用 workflow + adapter，而不是继续混合所有内容。
