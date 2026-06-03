@@ -1,7 +1,7 @@
 ---
 name: agentic-delivery-workflow
 description: Use when orchestrating multi-agent engineering delivery independent of a specific board, issue tracker, or runtime. Defines PM/Worker/Reviewer/QA roles, S1-S7 lifecycle, checkpoints, DAG/wave dispatch, monitoring, feedback loops, and closeout gates.
-version: 1.0.0
+version: 1.4.0
 author: Hermes Agent
 license: MIT
 metadata:
@@ -25,7 +25,7 @@ TDD and test-first repair
 review before done
 checkpoint recovery
 DAG/wave dispatch
-full regression before closeout
+full regression plus 100% feature coverage, followed by risk-reviewed code coverage closeout before release
 feedback loops when downstream work exposes upstream gaps
 ```
 
@@ -60,11 +60,13 @@ Do not use this skill for:
 ```text
 S1: Execution readiness
 S2: Requirements decomposition
-S3: Design protocol
+S3: Design protocol + test plan authoring
 S4: Task planning and dispatch plan
 S5: Worker execution and review gate
 S7: Closeout, regression, merge/release/archive
 ```
+
+Stage naming is part of the contract. Do not relabel a design artifact as S2 when requirements are already S2. Design outputs and the QA-authored test plan are S3 artifacts; Q2 validates both design coverage and test-plan coverage before S4 task planning. If a project uses local numbering, explicitly map it to this lifecycle before writing filenames, checkpoint names, or PROGRESS.md.
 
 There is intentionally no mandatory S6. Feedback loops can return from any later stage to an earlier owner stage.
 
@@ -120,11 +122,11 @@ Gate:
 [ ] User or PM has approved enough detail to design.
 ```
 
-## S3: Design Protocol
+## S3: Design Protocol + Test Plan Authoring
 
-Goal: define architecture contracts, state/data models, interfaces, UI behavior, and risk mitigations needed before dispatch.
+Goal: define architecture contracts, state/data models, interfaces, UI behavior, risk mitigations, and the QA test plan needed before dispatch.
 
-Output:
+Outputs:
 
 ```text
 design.md
@@ -133,47 +135,76 @@ design.md
 - interfaces/contracts
 - edge cases and illegal states
 - security/reliability/observability notes
-- test strategy
 - prototypes or mockups when needed
+
+test-plan.md
+- requirements/design traceability matrix
+- per-feature test coverage with an explicit 100% in-scope feature coverage target
+- feature-combination / interaction coverage
+- end-to-end user journey coverage
+- code coverage tooling, source scope, exclusions, report artifacts, and a high-coverage goal followed by late-stage P0/P1/P2 residual-hole review
+- risk-based priorities and waivers
+- intended TEST / TEST-SUPPLEMENT tasks
+- regression candidates
 ```
 
-QA pair: Q2 validates design coverage.
+QA pair: Q2 validates design coverage and test-plan coverage together. The test plan is not deferred to S4; S4 converts the approved test plan into executable tasks.
 
 Gate:
 
 ```text
 [ ] Design covers every AC.
-[ ] Illegal states and error behavior are addressed.
-[ ] UI/interaction ambiguity is resolved or prototyped.
+[ ] Test plan covers every feature, important feature combinations, and key end-to-end journeys.
+[ ] Test plan requires 100% feature coverage for the declared in-scope feature inventory.
+[ ] Test plan selects coverage tooling and requires high code coverage for declared in-scope project-owned source, with late-stage P0/P1/P2 review of residual code holes after 100% feature coverage is reached.
+[ ] Illegal states and error behavior are addressed in both design and tests.
+[ ] UI/interaction ambiguity is resolved or prototyped and reflected in E2E/acceptance tests.
 [ ] Open questions are not silently delegated to Workers.
 ```
 
 ## S4: Task Planning
 
-Goal: create a task graph using the generic task contract. Keep planned tasks non-executable until ready.
+Goal: convert the approved design and test plan into a task graph using the generic task contract. Keep planned tasks non-executable until ready.
+
+Input:
+
+```text
+requirements.md
+  + design.md
+  + test-plan.md
+  -> task plan / project board / issue set / markdown task list
+  -> regression-tests.md
+```
 
 Output:
 
 ```text
 Task plan / project board / issue set / markdown task list
-regression-tests.md
-.checkpoints/Q3-test-plan.md
+regression-tests.md             # executable closeout/regression manifest derived from test-plan.md
+.checkpoints/Q3-task-plan.md    # QA decision record for task-plan readiness
 ```
 
 Rules:
 
-- Use task types: TEST, IMPL, BUG, TEST-SUPPLEMENT, DOC, SPIKE.
+- S4 does not invent the test strategy; it translates the S3/Q2-approved `test-plan.md` into executable TEST / TEST-SUPPLEMENT / IMPL / BUG / DOC tasks.
+- The task graph preserves coverage from the test plan: per-feature, feature-combination, and end-to-end coverage, with 100% in-scope feature coverage maintained as a closeout invariant.
+- The task graph includes coverage-tooling/configuration tasks when the repository lacks an enforced code coverage gate for in-scope project-owned source, plus a late-stage COV-REVIEW/TEST-SUPPLEMENT path for residual holes after feature coverage reaches 100%.
+- The task graph includes deployment-environment E2E/smoke tasks for systems whose real runtime, configuration, gateway, plugin/MCP loading, service topology, or infrastructure cannot be fully represented by local tests.
+- Use task types: TEST, IMPL, BUG, TEST-SUPPLEMENT, COV-REVIEW, DEPLOY-VERIFY, DOC, SPIKE.
 - TEST before IMPL for unimplemented behavior.
 - TEST-SUPPLEMENT before BUG for escaped defects.
 - Draft/Backlog is planning state; Ready/Todo is release signal.
 - Encode dependencies even if the backend lacks native dependency support.
 
-QA pair: Q3 validates coverage matrix and regression manifest.
+QA pair: Q3 validates task-plan readiness, dependency ordering, and regression manifest extraction before executable work is released.
 
 Gate:
 
 ```text
-[ ] Each AC has a test/check or explicit waiver.
+[ ] Each AC/test-plan row maps to a TEST/check task or explicit waiver.
+[ ] Planned feature coverage for in-scope rows is 100%.
+[ ] Code coverage tooling/configuration tasks exist when needed, and the plan includes a post-feature-complete coverage review that classifies residual holes as P0/P1/P2 before final closeout.
+[ ] Deployment-environment E2E/smoke gates exist for real runtime/config/infrastructure behavior that local tests cannot fully represent.
 [ ] DAG/waves are clear.
 [ ] Parallel tasks have isolation strategy.
 [ ] First executable wave is small and safe.
@@ -220,7 +251,7 @@ Gate:
 
 ## S7: Closeout
 
-Goal: prove the project is truly complete, integrate artifacts, run regression gates, summarize decisions, and archive or hand off.
+Goal: prove the project is truly complete, integrate artifacts, run regression gates, verify 100% feature coverage, review residual code coverage holes by risk, document accepted waivers, and archive or hand off.
 
 Output:
 
@@ -236,12 +267,15 @@ Gate:
 [ ] All required tasks are Done through the expected review path.
 [ ] Artifacts are integrated into the intended mainline/location.
 [ ] Regression manifest gates pass or have explicit approved waivers.
+[ ] Feature coverage matrix proves 100% of in-scope features / ACs / design risks / illegal states / important combinations / key E2E journeys are covered by passing tests/checks.
+[ ] Code coverage report has been reviewed after feature coverage reached 100%; all P0 holes are covered, P1 holes are covered or risk-accepted, and P2 waivers are documented with rationale.
+[ ] Deployment-environment E2E/smoke gates pass in the real target environment when applicable.
 [ ] Escape recaps are complete for escaped bugs.
 [ ] PROGRESS.md current state is updated.
 [ ] User-facing summary includes what changed, verification, and remaining risks.
 ```
 
-Reviewer PASS or focused GREEN does not replace PM closeout and full regression.
+Reviewer PASS or focused GREEN does not replace PM closeout, full regression, 100% feature coverage evidence, code coverage risk review, or documented waiver evidence.
 
 ## Checkpoint Structure
 
@@ -252,6 +286,8 @@ requirements.md
 
 design.md
 
+test-plan.md
+
 regression-tests.md
 
 .checkpoints/
@@ -260,8 +296,8 @@ regression-tests.md
   S5-execution-log.md
   S7-closeout.md
   Q1-qa-requirements.md
-  Q2-qa-design-review.md
-  Q3-test-plan.md
+  Q2-qa-design-and-test-plan-review.md
+  Q3-task-plan.md
   Q4-qa-report.md
   escape-recap-<bug-id>.md
 ```
@@ -278,6 +314,16 @@ regression-tests.md
 ```
 
 When feedback loops return to earlier stages, `PROGRESS.md` is more reliable than file numbering.
+
+### Coverage feedback rule
+
+Coverage failures are workflow signals, not just local test-run failures:
+
+- If Reviewer/Q4 reports code coverage **below 90%** for in-scope project-owned source, treat it as a **test-plan coverage escape**. The S3/Q2 test plan and S4 task graph did not cover enough feature/edge/error surface.
+- Stop cycling the failed IMPL/CHECK task. Return it to a non-executable/blocked planning state and create TEST-SUPPLEMENT coverage work before resuming that task.
+- If coverage is **90% or higher**, the gap may be localized only when the missing files/lines/branches are exact and narrow; otherwise still use TEST-SUPPLEMENT.
+- Never resolve coverage failures by lowering thresholds, excluding project-owned files, deleting/weakening/skipping tests, or treating live-environment skips as product PASS.
+- If true dead/unreachable project-owned code is discovered, create a separate refactor/BUG task under PM control; do not modify production code inside a tests-only supplement.
 
 ## DAG and Wave Dispatch
 
@@ -301,7 +347,8 @@ When downstream work reveals an upstream defect:
 |-----------|-----------|
 | Requirement ambiguity | S2 / Q1 |
 | Data/state/interface design gap | S3 / Q2 |
-| Missing test coverage | S4 / Q3 |
+| Missing test coverage in plan | S3 / Q2 |
+| Test plan not translated into executable tasks | S4 / Q3 |
 | Implementation defect | S5 + bug workflow |
 | Regression failure at closeout | S5/Q4 or upstream owner stage |
 
@@ -316,6 +363,8 @@ Do not patch around upstream gaps without updating the owning artifact.
 5. **No recovery log.** Long projects become unrecoverable after context loss without PROGRESS.md.
 6. **Normal monitoring spam.** Report only meaningful state changes or decisions.
 7. **No full regression.** Focused tests and review approval do not prove system-level readiness.
+8. **No code coverage review evidence.** A project cannot sign off without 100% feature coverage evidence plus a reviewed code coverage report showing all P0 holes covered and any P1/P2 residual holes explicitly accepted or waived.
+9. **No deployment-environment E2E.** For systems involving real services, gateways, plugins/MCP servers, SDKs, infrastructure, or config reloads, local tests and tool discovery do not prove target-environment readiness.
 
 ## Verification Checklist
 
